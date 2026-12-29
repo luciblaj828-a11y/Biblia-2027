@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Biblia 2027</title>
+<meta name="claude:search" content="Aplicație în română pentru citirea Bibliei în 2027. Arată câte capitole sunt de citit azi, adună restanțele din zilele ratate și ține progresul pe cele 66 de cărți și 1.189 de capitole. Se marchează capitolele citite, se văd seria de zile, istoricul și media necesară pe zi. Arată ca o aplicație de iPhone, cu o copertă albastră și o muchie de carte care se aurește. Plan de citire, Bible reading tracker.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Citește Biblia în 2027: norma zilnică, restanțe, progres pe cărți și istoric.">
+
+<!-- Instalare pe iPhone -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Biblia 2027">
+<!-- „default”: pagina începe sub Dynamic Island pe toate versiunile iOS. Cu „black-translucent”,
+     iOS 26 și 27 lasă pe iPhone 16 Pro o bandă goală de 62 pt în josul ecranului (WebKit 313800). -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<!-- Pictogramele se desenează pe canvas, la pornire, și intră aici ca adrese data: (secțiunea 10 din script).
+     Pe iOS 27, foaia „Adăugați la ecranul principal” încarcă sigur doar pictogramele puse direct în pagină. -->
+<link rel="apple-touch-icon" id="touchIcon">
+<link rel="icon" id="favicon" type="image/png">
+
+<script>
+  // Aspectul ales în Setări se aplică înainte de primul desen, ca ecranul să nu clipească.
+  try {
+    const { look } = JSON.parse(localStorage.getItem('biblia2027') || '{}');
+    if (look === 'light' || look === 'dark') document.documentElement.dataset.look = look;
+  } catch {}
+</script>
+
+<style>
+/* ───────── Culori și litere ─────────
+   Albastrul copertei e cel de Voroneț. Auriul înseamnă mereu „citit”, roșul „restanță”. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #000000);
+  --raise: light-dark(#ffffff, #101b24);
+  --ink: light-dark(#0f1e2b, #f1f5f8);
+  --soft: light-dark(#51626f, #9db0bf);
+  --line: light-dark(#dbe3ea, #243441);
+  --well: light-dark(#ebf1f6, #182531);
+  --cover: light-dark(#1d5583, #17456c);
+  --tint: light-dark(#1d5583, #8cc0ea);
+  --gold: light-dark(#c28a0e, #d8a83f);
+  --gold-hi: light-dark(#e6c069, #f1cf80);
+  --gold-lo: light-dark(#ac770d, #a87c22);
+  --paper: light-dark(#f7f9fb, #33424f);
+  --paper-lo: light-dark(#dde5ec, #1f2b35);
+  --red: light-dark(#b3261e, #ff8f80);
+  --red-fill: light-dark(#b3261e, #cf3f32);
+  --serif: ui-serif, "New York", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: -apple-system, system-ui, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --gut: max(20px, env(safe-area-inset-left) - max(0px, 50vw - 300px));
+  --bar: 64px;
+  --bar-gap: max(12px, calc(env(safe-area-inset-bottom) - 10px));
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-look="light"] { color-scheme: light; }
+:root[data-look="dark"] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { font-size: 17px; -webkit-text-size-adjust: 100%; scroll-padding: 80px 0 calc(var(--bar) + var(--bar-gap) + 20px); }
+/* Pe iPhone, textul urmează mărimea aleasă în Configurări iOS (Dynamic Type). */
+@media (pointer: coarse) {
+  @supports (font: -apple-system-body) { html { font: -apple-system-body; } }
+}
+html:has(dialog[open]) { overflow: hidden; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font-family: var(--sans); line-height: 1.4; overflow-x: clip;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+main {
+  max-width: 600px; margin: 0 auto;
+  padding: max(10px, env(safe-area-inset-top)) 0 calc(var(--bar) + var(--bar-gap) + 36px);
+}
+h1, h2, h3, p, ol, dl, dd { margin: 0; padding: 0; }
+ol { list-style: none; }
+h1 { font: 700 1.76rem/1.12 var(--serif); letter-spacing: -.01em; text-wrap: balance; }
+h2 { font: 700 1.24rem/1.2 var(--serif); }
+.soft { color: var(--soft); font-size: .94rem; text-wrap: pretty; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+button, input, label { font: inherit; color: inherit; touch-action: manipulation; }
+button { border: 0; padding: 0; background: none; text-align: inherit; cursor: pointer; }
+button, label, nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+button:active, .row:active { opacity: .72; }
+button:disabled { opacity: .5; cursor: default; }
+svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.top { padding: 10px var(--gut) 16px; }
+.top p { margin-top: 3px; color: var(--soft); }
+.block { padding: 30px var(--gut) 0; }
+.block > h2 + .soft { margin-top: 4px; }
+
+/* ───────── Azi: coperta ───────── */
+.cover {
+  position: relative; margin: 0 14px; padding: 18px 16px 18px 32px;
+  border-radius: 9px 28px 28px 9px; background: var(--cover); color: #fff;
+}
+.cover::before { /* cotorul: îndoitura copertei */
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 17px; border-radius: 9px 0 0 9px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .30), rgb(0 0 0 / .08) 62%, rgb(0 0 0 / .26) 82%, rgb(255 255 255 / .20) 94%, transparent);
+}
+.cover h2 { font: 600 .98rem/1.3 var(--sans); color: rgb(255 255 255 / .86); }
+
+/* Cifrele cresc cât încap pe rând; --d e numărul lor. */
+#goal, #pace { container-type: inline-size; }
+.sum { --size: min(3.8rem, 100cqi / (.6 * var(--d) + 2.7)); display: flex; align-items: flex-start; gap: 4px clamp(5px, 3.6cqi, 16px); margin-top: 8px; font-family: var(--serif); }
+.sum > span { display: grid; justify-items: center; }
+.sum b { font-size: var(--size); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.sum small { margin-top: 5px; font: 500 .86rem/1.2 var(--sans); }
+.sum i { font-size: calc(var(--size) * .58); font-style: normal; line-height: 1.724; opacity: .75; }
+.sum .late b { min-width: 1.2em; padding: 0 .16em; border-radius: .22em; background: #fff; color: #b3261e; text-align: center; }
+.big { margin-top: 6px; font: 700 2.6rem/1.08 var(--serif); letter-spacing: -.015em; text-wrap: balance; }
+.big b { display: inline-block; margin-right: .1em; padding: .04em .26em .06em; border-radius: 14px; background: #fff; color: #b3261e; }
+.what { margin-top: 12px; font-size: 1.02rem; line-height: 1.36; text-wrap: pretty; }
+.what strong { font: 700 1.24rem/1.3 var(--serif); }
+
+.next {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 78px; margin-top: 16px; padding: 12px 14px 12px 18px;
+  border-radius: 20px; background: #fff; color: #0f1e2b;
+}
+.next small { display: block; font-size: .8rem; line-height: 1.25; color: #51626f; }
+.next strong { display: block; margin-top: 1px; font: 700 1.5rem/1.15 var(--serif); }
+.next svg { width: 46px; height: 46px; padding: 11px; border-radius: 50%; background: #1d5583; color: #fff; stroke-width: 2.6; }
+.next.done svg { animation: gild .5s ease-out; }
+@keyframes gild { 0% { background: #d8a83f; scale: .82; } 45% { background: #d8a83f; scale: 1.12; } 100% { background: #1d5583; scale: 1; } }
+.all { display: block; width: 100%; min-height: 50px; margin: 6px 0 -8px; border-radius: 16px; font-weight: 600; text-align: center; color: #fff; }
+
+/* ───────── Azi: cum stau ───────── */
+.verdict { display: flex; align-items: center; gap: 10px; margin-top: 10px; font: 700 1.76rem/1.14 var(--serif); letter-spacing: -.01em; }
+.verdict svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: var(--cover); color: #fff; stroke-width: 3; }
+.verdict.late { color: var(--red); }
+.verdict.late svg { background: var(--red-fill); }
+.verdict + .soft { margin-top: 5px; }
+
+/* Muchia Bibliei: fiecare capitol e o filă, iar filele citite sunt aurite. */
+.edge-head { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 0 8px; }
+.edge-head b { font: 700 1.24rem/1.2 var(--serif); }
+.edge { position: relative; height: 66px; margin-bottom: 34px; touch-action: pan-y; cursor: pointer; }
+.edge::before, .edge::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 8px; border-radius: 4px 1px 1px 4px; background: var(--cover); }
+.edge::after { inset: 0 0 0 auto; border-radius: 1px 4px 4px 1px; }
+.leaves {
+  position: absolute; inset: 5px 8px; overflow: hidden;
+  background:
+    linear-gradient(90deg, rgb(8 20 30 / .28), transparent 9px calc(100% - 9px), rgb(8 20 30 / .28)),
+    repeating-linear-gradient(90deg, rgb(8 20 30 / .13) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--paper), var(--paper-lo));
+}
+.leaves i {
+  position: absolute; inset-block: 0; min-width: 2px; transition: left .5s, width .5s;
+  background:
+    repeating-linear-gradient(90deg, rgb(70 42 0 / .2) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--gold-hi), color-mix(in srgb, var(--gold-hi) 40%, var(--gold)) 45%, var(--gold-lo));
+}
+.leaves .nt { width: 2px; background: var(--page); }
+.ribbon { position: absolute; top: calc(100% - 5px); width: 12px; height: 30px; margin-left: -6px; background: var(--red-fill); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); transition: left .5s; }
+.lens { position: absolute; bottom: calc(100% + 6px); translate: -50% 0; padding: 7px 13px; border-radius: 12px; background: var(--ink); color: var(--page); font-size: .9rem; font-weight: 600; white-space: nowrap; pointer-events: none; }
+
+/* Media: împărțirea e arătată ca un calcul, la fel ca suma de pe copertă. */
+.calc { --size: min(2.1rem, 100cqi / (.58 * var(--d) + 1.9)); justify-content: space-between; gap: 4px 6px; margin-top: 12px; }
+.calc small { max-width: 6.2em; color: var(--soft); text-align: center; }
+#pace + .soft { margin-top: 12px; }
+.link { min-height: 44px; color: var(--tint); font-weight: 600; }
+
+.week { display: flex; justify-content: space-between; gap: 4px; margin: 14px 0 10px; }
+.week li { display: grid; justify-items: center; gap: 5px; flex: 1; font-size: .82rem; color: var(--soft); }
+.week i { display: grid; place-items: center; width: min(40px, 100%); aspect-ratio: 1; border-radius: 50%; background: var(--well); }
+.week svg { width: 20px; height: 20px; stroke-width: 3; color: #0f1e2b; }
+.week .on i { background: linear-gradient(var(--gold-hi), var(--gold)); }
+.week .now i { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--tint); }
+.week .now { color: var(--ink); font-weight: 700; }
+
+/* ───────── Butoane segmentate, liste ───────── */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: 0 var(--gut); padding: 3px; border: 0; border-radius: 15px; background: var(--well); }
+.block .seg { margin: 12px 0 0; }
+.seg label, .seg button { position: relative; display: grid; place-items: center; min-height: 44px; padding: 4px 6px; border-radius: 12px; font-size: .92rem; font-weight: 600; line-height: 1.2; text-align: center; color: var(--soft); cursor: pointer; }
+.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.seg label:has(:checked), .seg .sel { background: light-dark(#fff, #34485a); color: var(--ink); box-shadow: 0 1px 4px rgb(8 20 30 / .16); }
+.seg label:has(:focus-visible) { outline: 3px solid var(--tint); outline-offset: 1px; }
+
+.list { margin-top: 12px; border-block: 1px solid var(--line); }
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 58px; padding: 10px 0; cursor: pointer; }
+.row + .row { border-top: 1px solid var(--line); }
+.row svg { color: var(--tint); }
+.row small { display: block; margin-top: 1px; font-size: .88rem; line-height: 1.3; color: var(--soft); }
+.row:has(:focus-visible) { outline: 3px solid var(--tint); outline-offset: 2px; border-radius: 6px; }
+.row .dot { width: 26px; height: 26px; margin: 0; flex: none; appearance: none; border: 2px solid var(--soft); border-radius: 50%; cursor: pointer; }
+.row .dot:checked { border: 8px solid var(--tint); }
+.row .dot:focus-visible { outline: 0; }
+.danger { color: var(--red); }
+.row.danger svg { color: inherit; }
+.btn { display: block; width: 100%; min-height: 54px; padding: 8px 16px; border-radius: 17px; background: var(--well); color: var(--tint); font-weight: 600; text-align: center; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.pair input { min-height: 54px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 17px; background: none; -webkit-appearance: none; appearance: none; }
+.btn.main { background: var(--cover); color: #fff; }
+.btn.danger { background: var(--red-fill); color: #fff; }
+
+/* ───────── Cărți ───────── */
+.group { padding: 26px var(--gut) 0; }
+.group h2 { padding-bottom: 4px; }
+.book { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px 12px; width: 100%; padding: 13px 0 14px; border-bottom: 1px solid var(--line); }
+.book .name { font-size: 1.06rem; font-weight: 600; }
+.book .n { font-size: .92rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.book .track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 4px; background: var(--gold); }
+.book.here::before { content: ""; position: absolute; left: calc(var(--gut) * -1 + 3px); top: 0; width: 10px; height: 30px; background: var(--red-fill); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+
+/* ───────── Istoric ───────── */
+.pick { min-height: 5.6rem; padding: 20px var(--gut) 0; }
+.pick b { font: 700 1.5rem/1.2 var(--serif); }
+.chart { position: relative; margin-top: 6px; }
+.cols { display: flex; overflow-x: auto; padding: 0 var(--gut); scrollbar-width: none; overscroll-behavior-x: contain; }
+.cols::-webkit-scrollbar { display: none; }
+.cols::before { content: ""; position: absolute; inset: auto var(--gut) 40px; height: 1px; background: var(--line); }
+.col { flex: 0 0 26px; display: grid; grid-template-rows: 168px 40px; border-radius: 10px; }
+.weeks .col { flex-basis: 52px; }
+.col[aria-pressed="true"] { background: var(--well); }
+.col .plot { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-top: 26px; }
+/* Linia normei trece pe sub cifre și bare. */
+.col .plot b { position: relative; z-index: 2; flex: none; padding: 0 2px; font-size: .82rem; line-height: 20px; background: var(--page); }
+.col .plot b:empty { background: none; }
+.col[aria-pressed="true"] .plot b { background: var(--well); }
+.col .plot i { position: relative; z-index: 2; flex: none; width: 16px; border-radius: 4px 4px 0 0; background: var(--gold); }
+.weeks .col .plot i { width: 24px; }
+.col .tick { padding-top: 5px; font-size: .78rem; line-height: 1.2; text-align: center; color: var(--soft); white-space: nowrap; }
+.col[aria-pressed="true"] .tick { color: var(--ink); font-weight: 700; }
+.norm { position: absolute; z-index: 1; inset-inline: var(--gut); border-top: 1.5px dashed var(--soft); pointer-events: none; }
+.key { display: flex; align-items: center; gap: 9px; padding: 6px var(--gut) 0; font-size: .88rem; color: var(--soft); }
+.key::before { content: ""; width: 26px; border-top: 1.5px dashed var(--soft); }
+.log h3 { padding: 18px 0 4px; font: 600 .94rem/1.3 var(--sans); color: var(--soft); }
+.log li { display: grid; grid-template-columns: 4.7em 1fr auto; gap: 12px; overflow-wrap: anywhere; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.log time { color: var(--soft); }
+.log b { font-variant-numeric: tabular-nums; overflow-wrap: normal; }
+
+/* ───────── Bara de jos, notificări, foi ───────── */
+.fade { position: fixed; inset: auto 0 0; height: calc(var(--bar) + var(--bar-gap) + 22px); background: linear-gradient(to top, var(--page) 42%, transparent); pointer-events: none; z-index: 5; }
+.bar {
+  position: fixed; z-index: 10; left: 50%; translate: -50% 0; bottom: var(--bar-gap);
+  display: grid; grid-template-columns: repeat(4, 1fr); width: min(100% - 32px, 430px); height: var(--bar); padding: 4px;
+  border-radius: 32px; background: color-mix(in srgb, var(--raise) 88%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: 0 0 0 .5px var(--line), 0 8px 28px rgb(8 20 30 / .18);
+}
+.bar button { display: grid; justify-items: center; align-content: center; gap: 1px; border-radius: 28px; font-size: 12px; font-weight: 600; color: var(--soft); }
+.bar svg { width: 27px; height: 27px; stroke-width: 1.8; }
+.bar [aria-current="page"] { background: color-mix(in srgb, var(--tint) 13%, transparent); color: var(--tint); }
+
+.toast {
+  position: fixed; z-index: 20; left: 50%; translate: -50% 0; bottom: calc(var(--bar) + var(--bar-gap) + 12px);
+  display: flex; align-items: center; gap: 4px; width: max-content; max-width: min(100% - 32px, 430px); min-height: 52px; padding: 4px 6px 4px 20px;
+  border-radius: 26px; background: light-dark(#0f1e2b, #2b3d4c); color: #fff; font-size: .95rem; line-height: 1.25; box-shadow: 0 8px 28px rgb(8 20 30 / .3);
+}
+.toast span { padding-right: 12px; }
+.toast button { min-height: 44px; padding: 0 14px; font-weight: 700; color: #a9d4f7; }
+dialog .toast { bottom: calc(env(safe-area-inset-bottom) + 24px); }
+
+.banner { display: flex; align-items: center; gap: 6px; margin: 0 14px 14px; padding: 6px 6px 6px 18px; border-radius: 18px; background: var(--well); font-size: .94rem; line-height: 1.3; }
+.banner p { flex: 1; }
+.banner button { min-width: 44px; min-height: 44px; padding: 0 12px; font-weight: 700; color: var(--tint); }
+.alert { padding: 13px 18px; background: var(--red-fill); color: #fff; }
+.banner button svg { width: 20px; height: 20px; display: block; margin: auto; }
+.preview { position: sticky; top: 0; z-index: 8; max-width: none; margin: 0; padding: max(6px, env(safe-area-inset-top)) 8px 6px 20px; border-radius: 0; background: var(--red-fill); color: #fff; }
+.preview button { color: #fff; }
+
+dialog {
+  position: fixed; inset: auto 0 0; z-index: 50; width: 100%; max-width: 600px; margin: 0 auto; padding: 0; border: 0;
+  max-height: calc(100dvh - max(26px, env(safe-area-inset-top) + 10px)); overflow: hidden;
+  border-radius: 30px 30px 0 0; background: light-dark(#fff, #0c151d); color: inherit;
+  translate: 0 100%; transition: translate .36s cubic-bezier(.2, .8, .2, 1), display .36s allow-discrete, overlay .36s allow-discrete;
+}
+dialog[open] { display: flex; flex-direction: column; translate: 0 0; }
+dialog::backdrop { background: rgb(4 14 22 / 0); transition: background .36s, display .36s allow-discrete, overlay .36s allow-discrete; }
+dialog[open]::backdrop { background: rgb(4 14 22 / .55); }
+@starting-style {
+  dialog[open] { translate: 0 100%; }
+  dialog[open]::backdrop { background: rgb(4 14 22 / 0); }
+}
+.grab { position: relative; flex: none; padding: 24px 68px 12px var(--gut); touch-action: none; }
+.grab::before { content: ""; position: absolute; left: 50%; top: 8px; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: var(--line); }
+.grab h2 { font-size: 1.6rem; }
+.grab p { margin-top: 2px; }
+.x { position: absolute; right: 14px; top: 20px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--well); color: var(--soft); }
+.x svg { width: 20px; height: 20px; stroke-width: 2.6; }
+.body { flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--gut) calc(env(safe-area-inset-bottom) + 20px); }
+.body > .seg { margin: 0 0 14px; }
+.stack { display: grid; gap: 10px; margin-top: 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; }
+.grid button { min-height: 54px; border-radius: 15px; background: var(--well); font-size: 1.06rem; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.grid [aria-pressed="true"] { background: linear-gradient(var(--gold-hi), var(--gold)); color: #0f1e2b; }
+.steps { display: grid; gap: 16px; margin-top: 18px; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; counter-increment: s; }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--cover); color: #fff; font-weight: 700; }
+.steps svg { width: 22px; height: 22px; vertical-align: -5px; color: var(--tint); }
+.note { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: var(--well); font-size: .94rem; }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+
+<body>
+<noscript>
+  <style>main, .bar, .fade { display: none; }</style>
+  <p style="padding:80px 24px 0">Aici aplicația nu poate rula. Deschide-o în Safari, de la adresa la care ai pus fișierul.</p>
+</noscript>
+<svg hidden>
+  <symbol id="i-azi" viewBox="0 0 24 24"><path d="M12 6.6C10 5.1 7 4.5 3.4 4.8v13c3.6-.3 6.6.2 8.6 1.7 2-1.5 5-2 8.6-1.7v-13C17 4.5 14 5.1 12 6.6zm0 0v12.9"/></symbol>
+  <symbol id="i-carti" viewBox="0 0 24 24"><path d="M4 4.5h4v15H4zM8 7.5h4v12H8zM14 7.7l3.8-1 3.3 12-3.9 1.1zM4 8h4M4 16h4"/></symbol>
+  <symbol id="i-istoric" viewBox="0 0 24 24"><path stroke-width="2.6" d="M5 19.5v-6M10 19.5V8M15 19.5v-4M20 19.5v-15"/></symbol>
+  <symbol id="i-setari" viewBox="0 0 24 24"><path d="M3.5 7.5h8M17 7.5h3.5M3.5 16.5H7M12.5 16.5h8"/><circle cx="14.3" cy="7.5" r="2.6"/><circle cx="9.7" cy="16.5" r="2.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.8l4.7 4.7L19 7.5"/></symbol>
+  <symbol id="i-ahead" viewBox="0 0 24 24"><path d="M5 5.5l6.5 6.5L5 18.5M12.5 5.5L19 12l-6.5 6.5"/></symbol>
+  <symbol id="i-late" viewBox="0 0 24 24"><path d="M12 5v8.5M12 18.7v.1"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M8 7.2l4-3.9 4 3.9M8.5 10.5h-3v10h13v-10h-3"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3.5V15M8 11.2l4 3.9 4-3.9M8.5 8h-3v12.5h13V8h-3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path stroke-width="3.4" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6V4h5v2M6.5 6.5l.9 14h9.2l.9-14M10.2 10.5l.3 6M13.8 10.5l-.3 6"/></symbol>
+</svg>
+
+<div class="banner preview" id="previewBar" hidden>
+  <p id="previewText"></p>
+  <button data-act="previewEnd">Închide</button>
+</div>
+
+<main>
+  <!-- ═════ Azi ═════ -->
+  <section class="tab" id="azi" aria-labelledby="dayName">
+    <header class="top">
+      <h1 id="dayName">Biblia 2027</h1>
+      <p id="dayCount"></p>
+    </header>
+
+    <div class="banner alert" id="saveBar" role="alert" hidden>
+      <p>Progresul nu se poate salva aici. Deschide aplicația direct în Safari sau exportă un backup înainte să închizi.</p>
+    </div>
+    <div class="banner" id="installBar" hidden>
+      <p>Pune aplicația pe ecranul principal înainte să începi.</p>
+      <button data-act="guide">Vezi cum</button>
+      <button data-act="installHide" aria-label="Ascunde"><svg><use href="#i-x"/></svg></button>
+    </div>
+
+    <section class="cover" aria-labelledby="coverT">
+      <h2 id="coverT">Azi de citit</h2>
+      <div id="goal"></div>
+      <p class="what" id="what"></p>
+      <button class="next" id="next" data-act="next">
+        <span><small>Marchează următorul capitol necitit</small><strong id="nextName"></strong></span>
+        <svg aria-hidden="true"><use href="#i-check"/></svg>
+      </button>
+      <button class="all" id="all" data-act="all" hidden></button>
+    </section>
+
+    <section class="block" aria-labelledby="statT">
+      <h2 id="statT">Cum stau azi</h2>
+      <p class="verdict" id="verdict"></p>
+      <p class="soft" id="verdictWhy"></p>
+      <div class="edge-head"><p><b id="readN"></b> din 1.189 citite</p><p><b id="readP"></b></p></div>
+      <div class="edge" id="edge" role="img">
+        <div class="leaves" id="leaves"></div>
+        <i class="ribbon" id="ribbon"></i>
+        <span class="lens" id="lens" hidden></span>
+      </div>
+    </section>
+
+    <section class="block" id="paceBlock" aria-labelledby="paceT" style="padding-top:0">
+      <h2 id="paceT">Ca să termini pe 31 decembrie</h2>
+      <div id="pace"></div>
+      <p class="soft" id="paceWhy"></p>
+      <button class="link" id="paceLink" data-act="tab" data-to="setari">Schimbă norma</button>
+    </section>
+
+    <section class="block" aria-labelledby="streakT">
+      <h2 id="streakT"></h2>
+      <ol class="week" id="week"></ol>
+      <p class="soft" id="streakWhy"></p>
+    </section>
+  </section>
+
+  <!-- ═════ Cărți ═════ -->
+  <section class="tab" id="carti" aria-labelledby="cartiT" hidden>
+    <header class="top"><h1 id="cartiT">Cărți</h1></header>
+    <fieldset class="seg">
+      <legend class="sr">Testament</legend>
+      <label><input type="radio" name="part" value="VT" id="partVT"><span>Vechiul Testament</span></label>
+      <label><input type="radio" name="part" value="NT" id="partNT"><span>Noul Testament</span></label>
+    </fieldset>
+    <div id="books"></div>
+  </section>
+
+  <!-- ═════ Istoric ═════ -->
+  <section class="tab" id="istoric" aria-labelledby="istoricT" hidden>
+    <header class="top"><h1 id="istoricT">Istoric</h1></header>
+    <fieldset class="seg">
+      <legend class="sr">Grupare</legend>
+      <label><input type="radio" name="view" value="day" id="viewDay" checked><span>Pe zile</span></label>
+      <label><input type="radio" name="view" value="week" id="viewWeek"><span>Pe săptămâni</span></label>
+    </fieldset>
+    <div class="pick" aria-live="polite">
+      <p class="soft" id="pickDay"></p>
+      <p><b id="pickN"></b></p>
+      <p id="pickWhat"></p>
+    </div>
+    <div class="chart" id="chart">
+      <div class="cols" id="cols"></div>
+      <div class="norm" id="norm"></div>
+    </div>
+    <p class="key" id="normKey"></p>
+    <section class="block" aria-labelledby="logT">
+      <h2 id="logT">Ce ai citit</h2>
+      <div class="log" id="log"></div>
+      <button class="link" id="logMore" data-act="logMore" hidden>Arată și restul</button>
+    </section>
+  </section>
+
+  <!-- ═════ Setări ═════ -->
+  <section class="tab" id="setari" aria-labelledby="setariT" hidden>
+    <header class="top" style="padding-bottom:0"><h1 id="setariT">Setări</h1></header>
+
+    <section class="block" aria-labelledby="normT" style="padding-top:18px">
+      <h2 id="normT">Norma zilnică</h2>
+      <p class="soft">Ce nu marchezi azi trece la restanțe și se adună până citești.</p>
+      <div class="list" role="radiogroup" aria-labelledby="normT">
+        <label class="row"><span>1 capitol pe zi<small></small></span><input class="dot" type="radio" name="norm" value="1" id="norm1"></label>
+        <label class="row"><span>2 capitole pe zi<small></small></span><input class="dot" type="radio" name="norm" value="2" id="norm2"></label>
+        <label class="row"><span>3 capitole pe zi<small></small></span><input class="dot" type="radio" name="norm" value="3" id="norm3"></label>
+        <label class="row"><span>4 capitole pe zi<small></small></span><input class="dot" type="radio" name="norm" value="4" id="norm4"></label>
+        <label class="row"><span>Toată Biblia în 2027<small></small></span><input class="dot" type="radio" name="norm" value="0" id="norm0"></label>
+      </div>
+      <div class="stack" id="replan" hidden><button class="btn" data-act="replan">Împarte restanțele pe zilele rămase</button></div>
+    </section>
+
+    <section class="block" aria-labelledby="lookT">
+      <h2 id="lookT">Aspect</h2>
+      <fieldset class="seg" aria-labelledby="lookT">
+        <label><input type="radio" name="look" value="auto" id="look-auto"><span>Automat</span></label>
+        <label><input type="radio" name="look" value="light" id="look-light"><span>Luminos</span></label>
+        <label><input type="radio" name="look" value="dark" id="look-dark"><span>Întunecat</span></label>
+      </fieldset>
+    </section>
+
+    <section class="block" aria-labelledby="phoneT">
+      <h2 id="phoneT">Pe iPhone</h2>
+      <div class="list">
+        <button class="row" data-act="guide"><span>Adaugă pe ecranul principal<small>Ghid pentru Safari, în 4 pași</small></span><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="dataT">
+      <h2 id="dataT">Progresul tău</h2>
+      <p class="soft" id="where"></p>
+      <div class="list">
+        <button class="row" data-act="export"><span>Exportă JSON<small>Un fișier de backup cu tot ce ai marcat</small></span><svg aria-hidden="true"><use href="#i-share"/></svg></button>
+        <label class="row"><span>Importă JSON<small>Pune la loc un backup exportat de aici</small></span><svg aria-hidden="true"><use href="#i-in"/></svg><input class="sr" type="file" id="file" accept=".json,application/json"></label>
+        <button class="row danger" data-act="reset"><span>Resetează tot progresul</span><svg aria-hidden="true"><use href="#i-bin"/></svg></button>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="tryT">
+      <h2 id="tryT">Previzualizează altă zi</h2>
+      <p class="soft">Vezi cum se adună restanțele într-o zi din 2027. Ce marchezi acolo nu se salvează.</p>
+      <div class="pair">
+        <input type="date" id="previewDate" min="2027-01-01" max="2027-12-31" value="2027-01-09" aria-label="Ziua de previzualizat">
+        <button class="btn" data-act="previewStart">Arată ziua</button>
+      </div>
+    </section>
+
+    <p class="soft" style="padding:30px var(--gut) 0">66 de cărți și 1.189 de capitole: canonul protestant, cu împărțirea pe capitole din traducerea Cornilescu.</p>
+  </section>
+</main>
+
+<div class="fade"></div>
+<nav class="bar" aria-label="Secțiuni">
+  <button data-act="tab" data-to="azi" aria-current="page"><svg aria-hidden="true"><use href="#i-azi"/></svg>Azi</button>
+  <button data-act="tab" data-to="carti"><svg aria-hidden="true"><use href="#i-carti"/></svg>Cărți</button>
+  <button data-act="tab" data-to="istoric"><svg aria-hidden="true"><use href="#i-istoric"/></svg>Istoric</button>
+  <button data-act="tab" data-to="setari"><svg aria-hidden="true"><use href="#i-setari"/></svg>Setări</button>
+</nav>
+
+<!-- Capitolele unei cărți -->
+<dialog id="bookSheet" aria-labelledby="bookT">
+  <header class="grab">
+    <h2 id="bookT"></h2>
+    <p class="soft" id="bookN"></p>
+    <button class="x" data-close aria-label="Închide"><svg><use href="#i-x"/></svg></button>
+  </header>
+  <div class="body">
+    <div class="seg" role="group" aria-label="Ziua în care ai citit">
+      <button data-act="when" data-ago="0">Citit azi</button>
+      <button data-act="when" data-ago="1">Citit ieri</button>
+      <label id="whenOther"><span id="whenLabel">Altă zi</span><input type="date" id="whenDate" min="2026-01-01" aria-label="Altă zi de citire"></label>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="stack">
+      <button class="btn main" id="whole" data-act="whole"></button>
+      <button class="btn" id="fromHere" data-act="here"></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Întrebări: import, resetare -->
+<dialog id="askSheet" aria-labelledby="askT">
+  <header class="grab"><h2 id="askT"></h2><button class="x" data-close aria-label="Închide"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body"><p id="askP"></p><div class="stack" id="askB"></div></div>
+</dialog>
+
+<!-- Ghid de instalare; numele butoanelor sunt cele din Manualul de utilizare iPhone, iOS 27 -->
+<dialog id="guideSheet" aria-labelledby="guideT">
+  <header class="grab"><h2 id="guideT">Adaugă pe ecranul principal</h2><button class="x" data-close aria-label="Închide"><svg><use href="#i-x"/></svg></button></header>
+  <div class="body">
+    <p class="note" id="guideNote" style="margin:4px 0 0" hidden></p>
+    <ol class="steps">
+      <li><p>Deschide aplicația în <strong>Safari</strong>.</p></li>
+      <li><p>Atinge butonul de meniu <svg aria-hidden="true"><use href="#i-dots"/></svg> de lângă adresă, apoi <strong>Partajați</strong> <svg aria-hidden="true"><use href="#i-share"/></svg>. Dacă butonul Partajați e direct în bară, atinge acel buton.</p></li>
+      <li><p>Derulează lista și alege <strong>Adăugați la ecranul principal</strong> <svg aria-hidden="true"><use href="#i-plus"/></svg>. Dacă lipsește, o adaugi din „Editați acțiunile”, la capătul listei.</p></li>
+      <li><p>Lasă pornit <strong>Deschideți ca aplicație web</strong> și atinge <strong>Adăugați</strong>.</p></li>
+    </ol>
+    <p class="note">Instalează aplicația înainte să marchezi capitole: progresul din Safari nu trece singur în cea de pe ecranul principal. Dacă ai marcat deja, exportă JSON din Safari, apoi importă fișierul în aplicația instalată.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span></span><button data-act="undo">Anulează</button></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ───────── 1. Biblia: 66 de cărți, 1.189 de capitole ───────── */
+const GROUPS = [
+  ['VT', 'Legea', 'Geneza 50, Exodul 40, Leviticul 27, Numeri 36, Deuteronomul 34'],
+  ['VT', 'Cărțile istorice', 'Iosua 24, Judecători 21, Rut 4, 1 Samuel 31, 2 Samuel 24, 1 Împărați 22, 2 Împărați 25, 1 Cronici 29, 2 Cronici 36, Ezra 10, Neemia 13, Estera 10'],
+  ['VT', 'Cărțile poetice', 'Iov 42, Psalmii 150, Proverbele 31, Eclesiastul 12, Cântarea Cântărilor 8'],
+  ['VT', 'Profeții mari', 'Isaia 66, Ieremia 52, Plângerile lui Ieremia 5, Ezechiel 48, Daniel 12'],
+  ['VT', 'Profeții mici', 'Osea 14, Ioel 3, Amos 9, Obadia 1, Iona 4, Mica 7, Naum 3, Habacuc 3, Țefania 3, Hagai 2, Zaharia 14, Maleahi 4'],
+  ['NT', 'Evangheliile', 'Matei 28, Marcu 16, Luca 24, Ioan 21'],
+  ['NT', 'Istoria Bisericii', 'Faptele Apostolilor 28'],
+  ['NT', 'Epistolele lui Pavel', 'Romani 16, 1 Corinteni 16, 2 Corinteni 13, Galateni 6, Efeseni 6, Filipeni 4, Coloseni 4, 1 Tesaloniceni 5, 2 Tesaloniceni 3, 1 Timotei 6, 2 Timotei 4, Tit 3, Filimon 1'],
+  ['NT', 'Epistolele generale', 'Evrei 13, Iacov 5, 1 Petru 5, 2 Petru 3, 1 Ioan 5, 2 Ioan 1, 3 Ioan 1, Iuda 1'],
+  ['NT', 'Profeție', 'Apocalipsa 22'],
+];
+const BOOKS = [];
+let TOTAL = 0;   // fiecare capitol are un număr de ordine, de la 0 (Geneza 1) la 1188 (Apocalipsa 22)
+for (const [part, group, list] of GROUPS) {
+  for (const item of list.split(', ')) {
+    const [, name, n] = item.match(/^(.+) (\d+)$/);
+    BOOKS.push({ id: BOOKS.length, part, group, name, n: +n, start: TOTAL });
+    TOTAL += +n;
+  }
+}
+const NT_START = BOOKS.find(b => b.part === 'NT').start;
+const bookOf = i => BOOKS.findLast(b => b.start <= i);
+
+/* ───────── 2. Zile ─────────
+   O zi e text „AAAA-LL-ZZ” (ora locală) sau un număr întreg de zile, ca ora de vară să nu strice calculele. */
+const YEAR = 365;
+const pad = n => String(n).padStart(2, '0');
+const toNum = iso => { const [y, m, d] = iso.split('-'); return Date.UTC(y, m - 1, d) / 864e5; };
+const toIso = num => new Date(num * 864e5).toISOString().slice(0, 10);
+const START = toNum('2027-01-01');
+const dayOf = iso => toNum(iso) - START + 1;                 // 1 = 1 ianuarie 2027, 365 = 31 decembrie
+const validDay = iso => typeof iso === 'string' && /^\d{4}-\d\d-\d\d$/.test(iso)
+  && iso >= '2026-01-01' && iso <= '2029-12-31' && toIso(toNum(iso)) === iso;
+const clock = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const today = () => preview?.iso ?? clock();
+
+/* ───────── 3. Ce se salvează ─────────
+   read: { numărul capitolului: ziua citirii }
+   plan: norma zilnică și ziua din an de la care e valabilă. per = capitole pe zi; per 0 = toată Biblia
+         până pe 31 decembrie, pornind de la „base” capitole deja citite.
+   here: capitolul de la care se caută următorul necitit. */
+const KEY = 'biblia2027';
+const fresh = () => ({ v: 1, read: {}, plan: [{ from: 1, per: 1, base: 0 }], here: 0, look: 'auto' });
+
+/** Păstrează doar datele valide. Trec pe aici salvarea locală, importul și sincronizarea. */
+function clean(raw) {
+  const s = fresh();
+  if (!raw || typeof raw !== 'object') return s;
+  for (const [i, iso] of Object.entries(raw.read ?? {})) {
+    if (/^\d+$/.test(i) && +i < TOTAL && validDay(iso)) s.read[+i] = iso;
+  }
+  const whole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const plan = (Array.isArray(raw.plan) ? raw.plan : [])
+    .filter(p => p && whole(p.from, 1, YEAR) && whole(p.per, 0, 20) && whole(p.base, 0, TOTAL))
+    .map(({ from, per, base }) => ({ from, per, base }))
+    .sort((a, b) => a.from - b.from);
+  if (plan[0]?.from === 1) s.plan = plan;
+  if (whole(raw.here, 0, TOTAL - 1)) s.here = raw.here;
+  if (raw.look === 'light' || raw.look === 'dark') s.look = raw.look;
+  return s;
+}
+function load() {
+  try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return fresh(); }
+}
+let state = load();
+let preview = null;       // { iso, real }: altă zi, pe o copie a datelor
+let saveFailed = false;
+
+function save() {
+  if (preview) return;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
+}
+/* Verificat de la pornire: unele previzualizări și ferestre private refuză salvarea. */
+try { localStorage.setItem(`${KEY}.proba`, '1'); localStorage.removeItem(`${KEY}.proba`); } catch { saveFailed = true; }
+
+/* ───────── 4. Regula zilnică și restanțele ───────── */
+
+/** Câte capitole trebuie citite, în total, până la sfârșitul zilei d (0…365). */
+function dueBy(plan, d) {
+  let sum = 0;
+  for (const [i, p] of plan.entries()) {
+    if (d < p.from) break;
+    const last = plan[i + 1] ? plan[i + 1].from - 1 : YEAR;
+    const days = Math.min(d, last) - p.from + 1;
+    sum = p.per ? sum + p.per * days : p.base + Math.ceil((TOTAL - p.base) * days / (YEAR - p.from + 1));
+  }
+  return Math.min(sum, TOTAL);
+}
+
+/** Norma unei singure zile, fără restanțe. */
+function quota(plan, d) {
+  if (d < 1 || d > YEAR) return 0;
+  const p = plan.findLast(x => x.from <= d);
+  return dueBy(plan, d) - (p.per || d > p.from ? dueBy(plan, d - 1) : p.base);
+}
+
+/** Tot ce arată ecranul „Azi”, calculat din ce s-a marcat și din ziua curentă. */
+function calc(s = state, iso = today()) {
+  const day = dayOf(iso), d = Math.max(0, Math.min(day, YEAR));
+  const dates = Object.values(s.read), read = dates.length;
+  const readToday = dates.filter(x => x === iso).length;
+  const target = dueBy(s.plan, d);                                          // trebuiau până azi, inclusiv
+  const due = Math.max(0, target - read);                                   // de citit azi, cu tot cu restanțe
+  const dueToday = Math.min(due, Math.max(0, quota(s.plan, day) - readToday));
+  const left = TOTAL - read;
+  const daysLeft = day < 1 ? YEAR : Math.max(0, YEAR - day + 1);            // cu azi
+  return {
+    iso, day, read, readToday, target, due, dueToday,
+    late: due - dueToday,                                                   // restanțe
+    ahead: Math.max(0, read - target),
+    left, daysLeft,
+    need: daysLeft ? left / daysLeft : 0,                                   // media necesară pe zi
+    finish: Math.min(TOTAL, Math.max(read, target) + dueBy(s.plan, YEAR) - target),
+    per: s.plan.at(-1).per,
+    phase: read === TOTAL ? 'complete' : day < 1 ? 'before' : day > YEAR ? 'after' : 'during',
+  };
+}
+
+/** Zile la rând cu cel puțin un capitol. Seria e vie dacă ultima zi e azi sau ieri. */
+function streaks(s = state, iso = today()) {
+  const days = [...new Set(Object.values(s.read).map(toNum))].sort((a, b) => a - b);
+  const has = new Set(days), t = toNum(iso);
+  let best = 0, run = 0, prev = NaN, now = 0;
+  for (const n of days) { run = n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; }
+  for (let n = has.has(t) ? t : t - 1; has.has(n); n--) now++;
+  return { now, best, has };
+}
+
+/** Următoarele k capitole necitite, începând de la locul în care ai rămas. */
+function upcoming(k) {
+  const out = [];
+  for (let j = 0; j < TOTAL && out.length < k; j++) {
+    const i = (state.here + j) % TOTAL;
+    if (!(i in state.read)) out.push(i);
+  }
+  return out;
+}
+
+/** Planul cu o normă nouă, valabilă de azi. Zilele trecute rămân cu norma lor. */
+function planWith(per) {
+  const d = Math.min(dayOf(today()), YEAR);
+  if (d <= 1) return [{ from: 1, per, base: 0 }];
+  const past = state.plan.filter(p => p.from < d);
+  if (per && past.at(-1)?.per === per) return past;
+  return [...past, { from: d, per, base: Object.values(state.read).filter(x => x < today()).length }];
+}
+
+/* ───────── 5. Texte ───────── */
+const nf = (n, digits = 0) => n.toLocaleString('ro-RO', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fmt = (iso, opts) => new Date(toNum(iso) * 864e5).toLocaleDateString('ro-RO', { timeZone: 'UTC', ...opts });
+const longDay = iso => fmt(iso, { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDay = iso => fmt(iso, { day: 'numeric', month: 'short' }).replace('.', '');
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const icon = id => `<svg aria-hidden="true"><use href="#i-${id}"/></svg>`;
+
+/** 1 capitol, 2 capitole, 20 de capitole, 101 capitole. */
+function count(n, one, many) {
+  if (n === 1) return `1 ${one}`;
+  const r = n % 100;
+  return `${nf(n)} ${n === 0 || (r > 0 && r < 20) ? '' : 'de '}${many}`;
+}
+const chapters = n => count(n, 'capitol', 'capitole');
+const days = n => count(n, 'zi', 'zile');
+
+/** Numele cărții; „1 Samuel” primește un spațiu care nu se rupe la capăt de rând (\u00a0). */
+const title = b => b.name.replace(/^(\d) /, '$1\u00a0');
+/** „Geneza 3”, „Psalmul 23”, „Obadia”. */
+function label(i) {
+  const b = bookOf(i);
+  return b.n === 1 ? title(b) : `${b.name === 'Psalmii' ? 'Psalmul' : title(b)}\u00a0${i - b.start + 1}`;
+}
+/** Listă de capitole pe scurt: „Geneza 49–50, Exodul 1”. */
+function passages(list, max = Infinity) {
+  const parts = [];
+  for (const i of list) {
+    const p = parts.at(-1), b = bookOf(i);
+    if (p?.to === i - 1 && p.b === b) p.to = i; else parts.push({ b, from: i, to: i });
+  }
+  if (parts.length > max) return `${label(list[0])} – ${label(list.at(-1))}`;
+  return parts.map(({ b, from, to }) => from === to ? label(from) : `${title(b)}\u00a0${from - b.start + 1}–\u2060${to - b.start + 1}`).join(', ');
+}
+
+/* ───────── 6. Marcare și anulare ───────── */
+let lastUndo = null, toastTimer;
+
+/** Aplică { capitol: ziua | null } și întoarce schimbarea inversă. */
+function change(diff) {
+  const back = {};
+  for (const [i, iso] of Object.entries(diff)) {
+    back[i] = state.read[i] ?? null;
+    if (iso) state.read[i] = iso; else delete state.read[i];
+  }
+  if (!preview) Object.assign(cloud.wait.read, diff);
+  commit();
+  return back;
+}
+function commit() { save(); render(); cloud.push(); }
+
+function mark(list, iso = today()) {
+  if (!list.length) return;
+  const back = change(Object.fromEntries(list.map(i => [i, iso])));
+  toast(list.length === 1 ? `${label(list[0])} marcat ca citit` : `${chapters(list.length)} marcate ca citite`, () => change(back));
+  navigator.storage?.persist?.().catch(() => {});
+}
+/** Înlocuiește tot progresul (import, resetare); aspectul rămâne cel de pe acest dispozitiv. */
+function replaceAll(next, text) {
+  const old = state;
+  const set = s => { state = { ...s, look: state.look }; if (!preview) cloud.wait.all = true; commit(); };
+  set(next);
+  toast(text, () => set(old));
+}
+function setPlan(plan) { state.plan = plan; if (!preview) cloud.wait.cfg = true; commit(); }
+
+function toast(text, undo) {
+  const t = $('toast');
+  lastUndo = undo ?? null;
+  t.firstElementChild.textContent = text;
+  t.lastElementChild.hidden = !undo;
+  (document.querySelector('dialog[open]') ?? document.body).append(t);   // vizibil și peste o foaie deschisă
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() { $('toast').hidden = true; lastUndo = null; }
+
+/* ───────── 7. Ecranele ───────── */
+let tab = 'azi', part = null, view = 'day', picked = null, logSize = 30;
+let sheet = null, when = 0;                       // cartea deschisă; ziua citirii: 0 azi, 1 ieri sau „AAAA-LL-ZZ”
+
+function render() {
+  const c = calc();
+  renderBars();
+  if (tab === 'azi') { renderGoal(c); renderStatus(c); renderEdge(c); renderPace(c); renderStreak(c); }
+  if (tab === 'carti') renderBooks();
+  if (tab === 'istoric') renderHistory(c);
+  if (tab === 'setari') renderSettings(c);
+  if (sheet) renderSheet();
+}
+
+/** Benzile de sus: previzualizare, salvare imposibilă, instalare. */
+function renderBars() {
+  $('previewBar').hidden = !preview;
+  $('saveBar').hidden = !!preview || !saveFailed || cloud.on || (cloud.here() && !cloud.slow);
+  $('installBar').hidden = !!preview || !offerInstall;
+  if (preview) $('previewText').textContent = `Previzualizare: ${longDay(preview.iso)}. Nimic nu se salvează.`;
+}
+
+/** Un calcul scris mare: „1 azi + 2 restante = 3 capitole”. */
+function sum(terms, cls = '') {
+  const digits = terms.map(t => t.n).join('').length;
+  return `<div class="sum ${cls}" style="--d:${digits}">` + terms.map(t =>
+    (t.op ? `<i>${t.op}</i>` : '')
+    + `<span class="${t.cls ?? ''}"><b>${t.n}</b><small>${t.text}</small></span>`).join('') + '</div>';
+}
+
+/** Coperta: ce e de citit azi și butonul pentru următorul capitol. */
+function renderGoal(c) {
+  const up = upcoming(Math.max(1, c.due)), loading = cloud.loading();
+  const { head, goal, what } = goalText(c, up);
+  $('dayName').textContent = cap(longDay(c.iso));
+  $('dayCount').textContent = c.day < 1 ? 'Începem vineri, 1 ianuarie 2027'
+    : c.day > YEAR ? 'Anul 2027 s-a încheiat' : `Ziua ${c.day} din ${YEAR}`;
+  $('coverT').textContent = head;
+  $('goal').innerHTML = goal;
+  $('what').innerHTML = what;
+  $('next').hidden = !up.length;
+  $('next').disabled = loading;
+  $('nextName').textContent = loading ? 'Se încarcă progresul…' : up.length ? label(up[0]) : '';
+  $('all').hidden = loading || c.phase !== 'during' || c.due < 2 || c.due > 12;
+  $('all').textContent = `Marchează toate cele ${chapters(c.due)}`;
+}
+function goalText(c, up) {
+  const big = text => `<p class="big">${text}</p>`, late = c.late === 1 ? 'restant' : 'restante';
+  if (c.phase === 'complete') return {
+    head: 'Ai terminat', goal: big('Toată Biblia'),
+    what: `Ultimul capitol l-ai marcat ${longDay(Object.values(state.read).sort().at(-1))}.`,
+  };
+  if (c.phase === 'before') return {
+    head: 'Până la start', goal: big(days(1 - c.day)),
+    what: c.read ? `Ai deja ${chapters(c.read)} în avans.`
+      : `Primul e <strong>${label(up[0])}</strong>. Dacă citești mai devreme, intră în avans.`,
+  };
+  if (c.phase === 'after') return {
+    head: 'Anul 2027 s-a încheiat', goal: big(chapters(c.read)),
+    what: `Mai ai ${chapters(c.left)} până la toată Biblia. Poți continua oricând.`,
+  };
+  const todo = `<strong>${passages(up, 2)}</strong>`;
+  if (c.dueToday && c.late) return {
+    head: 'Azi de citit', what: todo,
+    goal: sum([{ n: c.dueToday, text: 'azi' }, { op: '+', n: c.late, text: late, cls: 'late' }, { op: '=', n: c.due, text: 'capitole' }]),
+  };
+  if (c.late) return {
+    head: 'Azi de citit', goal: big(`<b>${nf(c.late)}</b> ${late}`),
+    what: `${c.per === 1 ? 'Capitolul de azi e citit' : 'Norma de azi e gata'}. Mai recuperezi ${todo}`,
+  };
+  if (c.due) return { head: 'Azi de citit', goal: big(chapters(c.due)), what: todo };
+  if (c.readToday) {
+    const list = Object.keys(state.read).filter(i => state.read[i] === c.iso).map(Number), text = passages(list);
+    return { head: 'Azi', goal: big('Gata pe azi'), what: `Ai citit <strong>${text.split(', ').length > 3 ? chapters(list.length) : text}</strong>` };
+  }
+  const { now } = streaks();
+  return {
+    head: 'Azi', goal: big('Ești în avans'),
+    what: 'Norma de azi e deja acoperită. '
+      + (now > 1 ? `Citește un capitol ca să păstrezi seria de ${days(now)}.` : 'Poți citi mai departe oricând.'),
+  };
+}
+
+/** În grafic, în avans sau în urmă. */
+function renderStatus(c) {
+  let mood = 'check', text = 'În grafic', why = `Până diseară trebuie să ai ${chapters(c.target)} citite. Ai ${nf(c.read)}.`;
+  if (c.phase === 'complete') {
+    text = 'Ai citit toată Biblia';
+    why = `${chapters(TOTAL)}, din ${BOOKS.length} de cărți.`;
+  } else if (c.phase === 'after') {
+    text = `${nf(c.read / TOTAL * 100, 1)}% din Biblie`;
+    why = `Pe 31 decembrie 2027 erai la ${chapters(Object.values(state.read).filter(iso => iso < '2028').length)}.`;
+  } else if (c.ahead) {
+    mood = 'ahead';
+    text = `În avans cu ${chapters(c.ahead)}`;
+    if (c.phase === 'before') why = 'Norma zilnică începe pe 1 ianuarie.';
+  } else if (c.phase === 'before') {
+    text = 'Gata de start';
+    why = `Din 1 ianuarie, în fiecare zi se adaugă ${c.per ? chapters(c.per) : 'norma zilei'} de citit.`;
+  } else if (c.late) {
+    mood = 'late';
+    text = `În urmă cu ${chapters(c.late)}`;
+  }
+  $('verdict').className = `verdict ${mood}`;
+  $('verdict').innerHTML = `${icon(mood)}<span>${text}</span>`;
+  $('verdictWhy').textContent = why;
+}
+
+/** Muchia cărții: câte o fâșie aurie pentru fiecare șir de capitole citite și semnul de carte la următorul. */
+function renderEdge(c) {
+  const pct = nf(c.read / TOTAL * 100, c.read && c.left ? 1 : 0) + '%', next = upcoming(1)[0];
+  $('readN').textContent = nf(c.read);
+  $('readP').textContent = pct;
+  $('edge').setAttribute('aria-label', `Progres: ${nf(c.read)} din ${chapters(TOTAL)}, ${pct}`);
+  const runs = [{ from: NT_START, cls: 'nt' }];                              // pragul dintre testamente
+  for (const i of Object.keys(state.read).map(Number)) {
+    if (runs.at(-1).to === i - 1) runs.at(-1).to = i; else runs.push({ from: i, to: i, cls: '' });
+  }
+  const leaves = $('leaves'), at = i => `${i / TOTAL * 100}%`;
+  while (leaves.children.length > runs.length) leaves.lastElementChild.remove();
+  while (leaves.children.length < runs.length) leaves.append(document.createElement('i'));
+  runs.forEach(({ from, to, cls }, k) => {
+    const el = leaves.children[k];
+    el.className = cls;
+    el.style.left = at(from);
+    el.style.width = to === undefined ? '' : at(to - from + 1);
+  });
+  $('ribbon').hidden = next === undefined;
+  if (next !== undefined) $('ribbon').style.left = `calc(8px + (100% - 16px) * ${(next + .5) / TOTAL})`;
+}
+
+/** Media necesară: „1.187 capitole : 361 zile = 3,29 pe zi”. */
+function renderPace(c) {
+  $('paceBlock').hidden = !c.left || !c.daysLeft;
+  if (!c.daysLeft) return;
+  $('pace').innerHTML = sum([
+    { n: nf(c.left), text: 'capitole rămase' },
+    { op: ':', n: c.daysLeft, text: c.day < 1 ? 'zile în 2027' : c.daysLeft === 1 ? 'zi rămasă' : 'zile rămase, cu azi' },
+    { op: '=', n: nf(Math.ceil(c.need * 100) / 100, Number.isInteger(c.need) ? 0 : 2), text: 'pe zi, în medie' },
+  ], 'calc');
+  $('paceWhy').textContent = c.finish < TOTAL
+    ? `Dacă ții norma de ${c.per} pe zi, ajungi la ${chapters(c.finish)}, adică ${nf(c.finish / TOTAL * 100)}% din Biblie.`
+    : c.per ? `Cu norma de ${c.per} pe zi termini pe ${finishDay(state.plan)}.`
+    : 'Norma ta e calculată ca să termini toată Biblia la timp.';
+  $('paceLink').hidden = c.finish >= TOTAL;
+}
+/** Prima zi în care planul ajunge la toate capitolele: „25 octombrie”. */
+function finishDay(plan) {
+  let d = YEAR;
+  while (d > 1 && dueBy(plan, d - 1) >= TOTAL) d--;
+  return fmt(toIso(START + d - 1), { day: 'numeric', month: 'long' });
+}
+
+function renderStreak(c) {
+  const { now, best, has } = streaks(), t = toNum(c.iso);
+  $('streakT').textContent = now ? `${days(now)} la rând` : 'Zile la rând';
+  $('week').innerHTML = Array.from({ length: 7 }, (_, k) => {
+    const n = t - 6 + k, on = has.has(n), name = ['D', 'L', 'Ma', 'Mi', 'J', 'V', 'S'][(n + 4) % 7];
+    return `<li class="${on ? 'on' : ''} ${n === t ? 'now' : ''}" aria-label="${longDay(toIso(n))}: ${on ? 'citit' : 'necitit'}">`
+      + `<i>${on ? icon('check') : ''}</i><span aria-hidden="true">${name}</span></li>`;
+  }).join('');
+  $('streakWhy').textContent = !best ? 'Seria pornește în ziua în care marchezi primul capitol.'
+    : (now && !has.has(t) ? `Marchează un capitol azi ca să ajungi la ${days(now + 1)}. ` : '') + `Record: ${days(best)}.`;
+}
+
+/* Rândurile cărților se construiesc o singură dată; după aceea se actualizează doar cifrele și barele. */
+$('books').innerHTML = GROUPS.map(([part, group]) =>
+  `<section class="group" data-part="${part}"><h2>${group}</h2>` + BOOKS.filter(b => b.group === group).map(b =>
+    `<button class="book" data-act="book" data-id="${b.id}"><span class="name">${b.name}</span><span class="n"></span>`
+    + '<span class="track"><i></i></span></button>').join('') + '</section>').join('');
+
+const readIn = b => Array.from({ length: b.n }, (_, k) => b.start + k).filter(i => i in state.read).length;
+
+function renderBooks() {
+  const next = upcoming(1)[0], current = next === undefined ? null : bookOf(next);
+  part ??= current?.part ?? 'VT';
+  $(`part${part}`).checked = true;
+  for (const g of $('books').children) g.hidden = g.dataset.part !== part;
+  for (const el of document.querySelectorAll('.book')) {
+    const b = BOOKS[el.dataset.id], n = readIn(b);
+    el.classList.toggle('here', b === current);
+    el.querySelector('.n').textContent = `${n} din ${b.n}`;
+    el.querySelector('.track i').style.width = `${n / b.n * 100}%`;
+  }
+}
+
+/** Foaia unei cărți: capitolele, ziua citirii, toată cartea. */
+function openBook(b) {
+  sheet = b; when = 0;
+  $('bookT').textContent = b.name;
+  $('grid').innerHTML = Array.from({ length: b.n }, (_, k) =>
+    `<button data-act="chapter" data-i="${b.start + k}">${k + 1}</button>`).join('');
+  $('whenDate').value = '';
+  $('whenDate').max = today();
+  renderSheet();
+  $('bookSheet').showModal();
+  $('bookSheet').querySelector('.body').scrollTop = 0;
+}
+function renderSheet() {
+  const b = sheet, n = readIn(b), next = upcoming(1)[0], other = typeof when === 'string';
+  $('bookN').textContent = `${n} din ${chapters(b.n)} citite`;
+  for (const el of $('grid').children) {
+    const iso = state.read[el.dataset.i];
+    el.setAttribute('aria-pressed', !!iso);
+    el.setAttribute('aria-label', `Capitolul ${el.textContent}, ${iso ? `citit pe ${shortDay(iso)}` : 'necitit'}`);
+  }
+  for (const el of document.querySelectorAll('[data-act="when"]')) {
+    el.classList.toggle('sel', when === +el.dataset.ago);
+    el.setAttribute('aria-pressed', when === +el.dataset.ago);
+  }
+  $('whenOther').classList.toggle('sel', other);
+  $('whenLabel').textContent = other ? `Citit ${shortDay(when)}` : 'Altă zi';
+  $('whole').textContent = n === b.n ? 'Șterge marcajele cărții' : b.n === 1 ? 'Marchează cartea' : 'Marchează toată cartea';
+  $('whole').className = `btn ${n === b.n ? '' : 'main'}`;
+  $('fromHere').hidden = n === b.n || (next !== undefined && bookOf(next) === b);
+  $('fromHere').textContent = `Continuă lectura cu ${b.name}`;
+}
+const whenIso = () => typeof when === 'string' ? when : toIso(toNum(today()) - when);
+
+/** Zilele sau săptămânile (luni–duminică) cu ce s-a citit în ele. */
+function buckets() {
+  const size = view === 'week' ? 7 : 1, startOf = n => size === 1 ? n : n - (n + 3) % 7;
+  const map = new Map();
+  for (const [i, iso] of Object.entries(state.read)) {
+    const k = startOf(toNum(iso));
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(+i);
+  }
+  const first = startOf(Math.min(START, ...map.keys()));
+  const last = Math.max(startOf(toNum(today())), first + size * (size === 1 ? 13 : 6), ...map.keys());
+  return Array.from({ length: (last - first) / size + 1 }, (_, n) => first + n * size).map(k => ({ k, list: map.get(k) ?? [] }));
+}
+const dayN = k => +toIso(k).slice(8);
+const monthOf = (k, month = 'long') => fmt(toIso(k), { month }).replace('.', '');
+const weekName = k => monthOf(k) === monthOf(k + 6) ? `${dayN(k)}–${dayN(k + 6)} ${monthOf(k)}`
+  : `${dayN(k)} ${monthOf(k)} – ${dayN(k + 6)} ${monthOf(k + 6)}`;
+
+function renderHistory(c) {
+  const all = buckets(), week = view === 'week', now = toNum(c.iso), width = week ? 52 : 26;
+  const { from, per, base } = state.plan.at(-1), norm = (per || (TOTAL - base) / (YEAR - from + 1)) * (week ? 7 : 1);
+  const top = Math.max(week ? 10 : 4, norm, ...all.map(b => b.list.length));
+  const cols = $('cols'), keep = cols.dataset.view === view ? cols.scrollLeft : null;
+  if (!all.some(b => b.k === picked)) picked = (all.findLast(b => b.k <= now) ?? all[0]).k;
+
+  $('chart').classList.toggle('weeks', week);
+  cols.innerHTML = all.map(({ k, list }, idx) => {
+    const newMonth = idx === 0 || dayN(k) <= (week ? 7 : 1);
+    return `<button class="col" data-act="col" data-k="${k}" aria-label="${week ? weekName(k) : longDay(toIso(k))}: ${chapters(list.length)}">`
+      + `<span class="plot"><b>${list.length || ''}</b><i style="height:${list.length / top * 100}%"></i></span>`
+      + `<span class="tick">${week ? `${dayN(k)}–${dayN(k + 6)}` : dayN(k)}${newMonth ? `<br>${monthOf(k, 'short')}` : ''}</span></button>`;
+  }).join('');
+  cols.dataset.view = view;
+  cols.scrollLeft = keep ?? Math.max(0, (all.findIndex(b => b.k === picked) + 1) * width - cols.clientWidth + 60);
+  $('norm').style.bottom = `${40 + norm / top * 142}px`;                     // 40: etichetele zilelor; 142: înălțimea barelor
+  $('normKey').textContent = `Norma: ${nf(norm, per ? 0 : 1)} pe ${week ? 'săptămână' : 'zi'}`;
+  pickColumn(picked);
+
+  const full = all.filter(b => b.list.length).reverse(), months = new Map();
+  for (const b of full.slice(0, logSize)) {
+    const m = cap(fmt(toIso(b.k), { month: 'long', year: 'numeric' }));
+    if (!months.has(m)) months.set(m, []);
+    months.get(m).push(b);
+  }
+  const row = ({ k, list }) => {
+    const name = week ? `${dayN(k)}–${dayN(k + 6)}` : cap(fmt(toIso(k), { weekday: 'short', day: 'numeric' }).replace('.', ''));
+    return `<li><time>${name}</time><span>${passages(list)}</span><b>${list.length}</b></li>`;
+  };
+  $('log').innerHTML = [...months].map(([m, list]) => `<h3>${m}</h3><ol>${list.map(row).join('')}</ol>`).join('')
+    || '<p class="soft" style="padding-top:8px">Nimic încă. Zilele apar aici pe măsură ce marchezi capitole.</p>';
+  $('logMore').hidden = full.length <= logSize;
+}
+/** Alege o coloană din grafic și scrie deasupra ce s-a citit atunci. */
+function pickColumn(k) {
+  picked = k;
+  const { list } = buckets().find(b => b.k === k), week = view === 'week';
+  const on = new Set(list.map(i => state.read[i])).size;
+  for (const el of $('cols').children) el.setAttribute('aria-pressed', +el.dataset.k === k);
+  $('pickDay').textContent = week ? `Săptămâna ${weekName(k)}` : cap(longDay(toIso(k)));
+  $('pickN').textContent = list.length ? chapters(list.length) + (week ? `, în ${days(on)}` : '') : 'Niciun capitol';
+  $('pickWhat').textContent = passages(list);
+}
+
+function renderSettings(c) {
+  for (const el of document.getElementsByName('norm')) {
+    const per = +el.value, plan = planWith(per), total = dueBy(plan, YEAR), pace = c.left / Math.max(1, c.daysLeft);
+    el.checked = per === c.per;
+    el.parentElement.querySelector('small').textContent =
+      !per ? `${[...new Set([Math.floor(pace), Math.ceil(pace)])].join('–')} pe zi, gata pe 31 decembrie`
+      : total < TOTAL ? `Ajungi la ${chapters(total)}, ${nf(total / TOTAL * 100)}% din Biblie`
+      : `Toată Biblia, gata pe ${finishDay(plan)}`;
+  }
+  $('replan').hidden = c.per !== 0 || !c.late || c.phase !== 'during';
+  $(`look-${state.look}`).checked = true;
+  $('where').textContent = saveFailed && !cloud.on ? 'Salvarea automată nu merge aici. Exportă un backup înainte să închizi.' : cloud.note();
+}
+
+/* ───────── 8. Atingeri ───────── */
+const scrollAt = {};                              // fiecare ecran își ține minte locul
+
+function openTab(to) {
+  if (to === tab) return scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  scrollAt[tab] = scrollY;
+  tab = to;
+  for (const el of document.querySelectorAll('.tab')) el.hidden = el.id !== to;
+  for (const el of document.querySelectorAll('.bar button')) el.setAttribute('aria-current', el.dataset.to === to ? 'page' : 'false');
+  if (to === 'istoric') { picked = null; delete $('cols').dataset.view; }
+  render();
+  scrollTo(0, scrollAt[to] ?? 0);
+  if (to === 'carti' && !(to in scrollAt)) document.querySelector('.book.here')?.scrollIntoView({ block: 'center' });
+}
+
+const actions = {
+  tab: el => openTab(el.dataset.to),
+  next() {
+    mark(upcoming(1));
+    const b = $('next');                          // bifa se aurește scurt, ca răspuns la atingere
+    b.classList.remove('done'); void b.offsetWidth; b.classList.add('done');
+  },
+  all: () => mark(upcoming(calc().due)),
+  undo() { const undo = lastUndo; hideToast(); undo?.(); },
+  book: el => openBook(BOOKS[el.dataset.id]),
+  chapter({ dataset: { i } }) { change({ [i]: i in state.read ? null : whenIso() }); },
+  whole() {
+    const all = Array.from({ length: sheet.n }, (_, k) => sheet.start + k), todo = all.filter(i => !(i in state.read));
+    if (todo.length) return mark(todo, whenIso());
+    const back = change(Object.fromEntries(all.map(i => [i, null])));
+    toast(`${sheet.name}: marcaje șterse`, () => change(back));
+  },
+  when(el) { when = +el.dataset.ago; renderSheet(); },
+  here() {
+    const { name, start } = sheet;
+    state.here = start;
+    if (!preview) cloud.wait.cfg = true;
+    $('bookSheet').close();
+    commit();
+    toast(`Următorul capitol e din ${name}`);
+  },
+  col: el => pickColumn(+el.dataset.k),
+  logMore() { logSize += 60; renderHistory(calc()); },
+  replan() { setPlan(planWith(0)); toast('Restanțele sunt împărțite pe zilele rămase'); },
+  guide: () => $('guideSheet').showModal(),
+  installHide() {
+    offerInstall = false;
+    renderBars();
+    try { localStorage.setItem(`${KEY}.ghid`, 'ascuns'); } catch {}
+  },
+  previewStart() { const iso = $('previewDate').value; if (validDay(iso)) startPreview(iso); },
+  previewEnd() { endPreview(); render(); },
+  export: exportJson,
+  reset,
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el && !el.disabled) actions[el.dataset.act]?.(el);
+});
+document.addEventListener('change', e => {
+  const { name, value, id } = e.target;
+  if (name === 'part') { part = value; renderBooks(); }
+  if (name === 'view') { view = value; picked = null; logSize = 30; renderHistory(calc()); }
+  if (name === 'norm') {
+    setPlan(planWith(+value));
+    toast(dayOf(today()) < 1 ? 'Norma nouă începe pe 1 ianuarie' : 'Norma nouă e valabilă de azi');
+  }
+  if (name === 'look') { state.look = value; applyLook(); commit(); }
+  if (id === 'whenDate' && validDay(value) && value <= today()) { when = value; renderSheet(); }
+  if (id === 'file') importJson(e.target);
+});
+// Pe computer, calendarul se deschide la clic oriunde pe câmp; iPhone-ul face asta singur.
+$('whenDate').addEventListener('click', e => { if (matchMedia('(pointer: fine)').matches) e.target.showPicker?.(); });
+document.addEventListener('touchstart', () => {}, { passive: true });   // activează stilurile :active în Safari
+
+// Foile se închid prin X, prin atingerea fundalului sau trăgând antetul în jos.
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+  d.addEventListener('close', () => {
+    if (d.id === 'bookSheet') sheet = null;
+    if (d.contains($('toast'))) document.body.append($('toast'));
+  });
+  const grab = d.querySelector('.grab');
+  let y0 = null, dy = 0;
+  grab.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    y0 = e.clientY; dy = 0;
+    grab.setPointerCapture(e.pointerId);
+    d.style.transition = 'none';
+  });
+  grab.addEventListener('pointermove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.clientY - y0);
+    d.style.translate = `0 ${dy}px`;
+  });
+  for (const end of ['pointerup', 'pointercancel']) grab.addEventListener(end, () => {
+    if (y0 === null) return;
+    y0 = null;
+    d.style.transition = d.style.translate = '';
+    if (dy > 90) d.close();
+  });
+}
+
+// Degetul plimbat pe muchia cărții arată capitolul de sub el; o atingere deschide cartea.
+{
+  const edge = $('edge'), lens = $('lens');
+  let x0 = 0, down = false;
+  const chapterAt = e => {
+    const r = $('leaves').getBoundingClientRect();
+    return Math.max(0, Math.min(TOTAL - 1, Math.floor((e.clientX - r.left) / r.width * TOTAL)));
+  };
+  const show = e => {
+    const i = chapterAt(e), r = edge.getBoundingClientRect();
+    lens.textContent = `${label(i)}, ${i in state.read ? 'citit' : 'necitit'}`;
+    lens.hidden = false;
+    const half = lens.offsetWidth / 2;
+    lens.style.left = `${Math.max(half, Math.min(r.width - half, e.clientX - r.left))}px`;
+  };
+  edge.addEventListener('pointerdown', e => { x0 = e.clientX; down = true; show(e); });
+  edge.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') show(e); });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave']) {
+    edge.addEventListener(end, e => { down = false; lens.hidden = end !== 'pointerup' || e.pointerType !== 'mouse'; });
+  }
+  edge.addEventListener('click', e => { if (Math.abs(e.clientX - x0) < 8) openBook(bookOf(chapterAt(e))); });
+}
+
+/* ───────── 9. Backup, resetare, previzualizare ───────── */
+/** Întreabă într-o foaie; fiecare buton își rulează funcția. */
+function ask(title, text, buttons) {
+  $('askT').textContent = title;
+  $('askP').textContent = text;
+  $('askB').replaceChildren(...buttons.map(([name, cls, run]) => {
+    const b = document.createElement('button');
+    b.className = `btn ${cls}`;
+    b.textContent = name;
+    b.onclick = () => { $('askSheet').close(); run?.(); };
+    return b;
+  }));
+  $('askSheet').showModal();
+}
+
+function backup() {
+  const capitole = {};
+  for (const i of Object.keys(state.read).map(Number)) {
+    const b = bookOf(i);
+    (capitole[b.name] ??= {})[i - b.start + 1] = state.read[i];
+  }
+  return { aplicatie: 'Biblia 2027', versiune: 1, exportat: new Date().toISOString(), norma: state.plan, continuaDeLa: state.here, capitole };
+}
+function fromBackup(data) {
+  if (data?.aplicatie !== 'Biblia 2027' || !data.capitole || typeof data.capitole !== 'object') throw new Error('alt fișier');
+  const read = {};
+  for (const b of BOOKS) {
+    for (const [ch, iso] of Object.entries(data.capitole[b.name] ?? {})) {
+      if (/^\d+$/.test(ch) && +ch >= 1 && +ch <= b.n) read[b.start + +ch - 1] = iso;
+    }
+  }
+  return clean({ read, plan: data.norma, here: data.continuaDeLa });
+}
+
+/** În Claude salvează prin aplicația lui, pe iPhone prin foaia de partajare („Salvați în Fișiere”), altundeva ca descărcare. */
+async function exportJson() {
+  endPreview();
+  const name = `biblia-2027-backup-${clock()}.json`, text = JSON.stringify(backup(), null, 2);
+  const file = new File([text], name, { type: 'application/json' });
+  try {
+    if (cloud.here()) await cloud.files.save({ filename: name, data: text });
+    else if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    toast(`Backup exportat: ${chapters(Object.keys(state.read).length)}`);
+  } catch (err) {
+    if (err?.name !== 'AbortError' && err?.code !== 'declined') toast('Exportul nu a mers. Încearcă din nou sau deschide aplicația în Safari.');
+  }
+}
+
+async function importJson(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  endPreview();
+  let next;
+  try { next = fromBackup(JSON.parse(await file.text())); } catch {
+    return ask('Nu pot citi fișierul', 'Alege un fișier .json exportat din această aplicație.', [['Am înțeles', 'main']]);
+  }
+  const mine = Object.keys(state.read).length, theirs = Object.keys(next.read).length;
+  const done = `Backup importat: ${chapters(theirs)}`;
+  if (!mine) return replaceAll(next, done);
+  ask(`Backup cu ${chapters(theirs)}`, `Acum ai ${chapters(mine)} pe acest dispozitiv.`, [
+    ['Combină cu ce am acum', 'main', () => {
+      const read = { ...next.read };
+      for (const [i, iso] of Object.entries(state.read)) if (!read[i] || iso < read[i]) read[i] = iso;   // rămâne ziua mai veche
+      replaceAll({ ...state, read }, `Combinat: ${chapters(Object.keys(read).length)}`);
+    }],
+    ['Înlocuiește ce am acum', 'danger', () => replaceAll(next, done)],
+  ]);
+}
+
+function reset() {
+  endPreview(); render();
+  const n = Object.keys(state.read).length;
+  const text = n ? `Se șterg cele ${chapters(n)} marcate și istoricul lor, iar norma revine la 1 pe zi. Exportă întâi un backup dacă vrei să le poți pune la loc.`
+    : 'Nu ai niciun capitol marcat. Norma revine la 1 pe zi, iar lectura pornește de la Geneza 1.';
+  ask('Resetezi tot progresul?', text, [
+    ...(n ? [['Exportă un backup', '', exportJson]] : []),
+    ['Resetează', 'danger', () => replaceAll(fresh(), 'Progresul a fost resetat')],
+  ]);
+}
+
+function startPreview(iso) {
+  endPreview();
+  preview = { iso, real: state };
+  state = structuredClone(state);
+  picked = null;
+  if (tab === 'azi') render(); else openTab('azi');
+  scrollTo(0, 0);
+}
+function endPreview() {
+  if (!preview) return;
+  state = { ...preview.real, look: state.look };
+  preview = null; picked = null;
+  save();
+  hideToast();
+}
+
+/* ───────── 10. iPhone: pictogramă, ecran de pornire, instalare ───────── */
+/** O Biblie închisă: coperta cu cruce și muchia aurită. */
+function drawIcon(g, size) {
+  const u = size / 180, rect = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x * u, y * u, w * u, h * u); };
+  const fall = (a, b) => { const l = g.createLinearGradient(0, 0, 0, size); l.addColorStop(0, a); l.addColorStop(1, b); return l; };
+  rect(fall('#2b6fa6', '#174a75'), 0, 0, 180, 180);
+  rect('rgba(0,0,0,.22)', 0, 0, 17, 180);
+  rect('rgba(0,0,0,.20)', 17, 0, 3, 180);
+  rect('rgba(255,255,255,.20)', 20, 0, 2, 180);
+  rect(fall('#f1cf80', '#a87413'), 150, 0, 30, 180);
+  for (let x = 153; x < 180; x += 4) rect('rgba(90,54,0,.34)', x, 0, 1.4, 180);
+  rect('rgba(6,24,38,.55)', 147, 0, 3, 180);
+  const gold = fall('#fbe3a4', '#d19a2c');
+  rect(gold, 78, 36, 13, 108);
+  rect(gold, 53, 66, 63, 13);
+}
+function paint(w, h, icon) {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
+  if (w === h) drawIcon(g, w);
+  else {                                     // ecranul de pornire: pictograma pe fundalul paginii
+    g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, w, h);
+    g.translate((w - icon) / 2, (h - icon) / 2); g.beginPath(); g.roundRect(0, 0, icon, icon, icon * .23); g.clip();
+    drawIcon(g, icon);
+  }
+  return c.toDataURL('image/png');
+}
+const iPhone = /iPhone|iPod/.test(navigator.userAgent);
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const framed = window.self !== window.top;
+let offerInstall = false;
+
+function setupPhone() {
+  $('touchIcon').href = paint(180, 180);
+  $('favicon').href = paint(64, 64);
+  if (iPhone && !installed && !framed) {
+    const w = screen.width * devicePixelRatio, h = screen.height * devicePixelRatio;       // 1206 × 2622 pe iPhone 16 Pro
+    setTimeout(() => document.head.append(Object.assign(document.createElement('link'), { rel: 'apple-touch-startup-image', href: paint(w, h, 360) })), 400);
+    try { offerInstall = !localStorage.getItem(`${KEY}.ghid`); } catch {}
+  }
+  const note = installed ? 'Aplicația e deja instalată pe acest dispozitiv.'
+    : framed ? 'Acum aplicația rulează în Claude. Ca să aibă pictograma ei pe ecranul principal, pune fișierul HTML pe o adresă https a ta și urmează pașii de acolo.'
+    : location.protocol === 'file:' ? 'Fișierul e deschis direct de pe dispozitiv. Ca să îl instalezi, pune-l întâi pe o adresă https.' : '';
+  $('guideNote').textContent = note;
+  $('guideNote').hidden = !note;
+}
+
+function applyLook() {
+  const root = document.documentElement;
+  if (state.look === 'auto') delete root.dataset.look; else root.dataset.look = state.look;
+  if (parseFloat(getComputedStyle(root).fontSize) > 24) root.style.fontSize = '24px';      // peste atât, sumele nu mai încap pe rând
+  const color = getComputedStyle(document.body).backgroundColor;
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = color;
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
+
+/* ───────── 11. Sincronizare în Claude ─────────
+   Folosită doar când pagina e publicată în Claude: progresul se păstrează și în contul celui care o deschide.
+   Oriunde altundeva window.claude nu există, iar blocul nu face nimic. */
+const cloud = {
+  doc: null, files: null, on: false, sending: null, asked: false, slow: false, tries: 0,
+  wait: { read: {}, cfg: false, all: false },                // schimbări care nu au ajuns încă în cont
+  here: () => !!window.claude?.use,
+  loading() { return this.here() && this.asked && !this.on && !this.slow && !Object.keys(state.read).length; },
+  note() {
+    if (!this.here()) return 'Se salvează automat pe acest dispozitiv.';
+    return this.on ? 'Se salvează automat în contul tău Claude.' : 'Se salvează pe acest dispozitiv; contul Claude nu răspunde acum.';
+  },
+  async start() {
+    if (!this.here()) return;
+    this.asked = true;
+    try { Object.assign(this.wait, JSON.parse(localStorage.getItem(`${KEY}.asteapta`))); } catch {}
+    setTimeout(() => { if (!this.on) { this.slow = true; render(); } }, 10000);
+    window.claude.use('downloads').then(d => { this.files = d; });
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = await user?.id();
+    if (!db || !id) { this.slow = true; return render(); }
+    this.doc = db.doc(`data/users/${id}/progres`);
+    this.doc.onSnapshot(s => this.receive(s), () => { this.doc = null; this.on = false; this.slow = true; render(); });
+  },
+  /** Contul are ultimul cuvânt; peste el se așază ce s-a marcat aici și n-a fost trimis. */
+  receive(snap) {
+    if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+    this.on = true;
+    const mine = preview ? preview.real : state, waiting = [this.sending, this.wait].filter(Boolean);
+    let next = mine;
+    if (snap.exists && !waiting.some(w => w.all)) {
+      next = { ...clean(snap.data()), look: mine.look };
+      if (waiting.some(w => w.cfg)) Object.assign(next, { plan: mine.plan, here: mine.here });
+      for (const [i, iso] of waiting.flatMap(w => Object.entries(w.read))) {
+        if (iso) next.read[i] = iso; else delete next.read[i];
+      }
+    } else if (!snap.exists && Object.keys(mine.read).length) this.wait.all = true;    // primul progres urcă în cont
+    if (preview) preview.real = next; else state = next;
+    save(); render(); this.push();
+  },
+  async push() {
+    const w = this.wait, any = w.all || w.cfg || Object.keys(w.read).length;
+    if (!this.here()) { this.wait = { read: {}, cfg: false, all: false }; return; }
+    this.remember();
+    if (!any || !this.on || !this.doc || this.sending || preview) return;
+    this.sending = w;
+    this.wait = { read: {}, cfg: false, all: false };
+    try {
+      const { read, plan, here } = state;
+      await this.doc.set({ v: 1, read: { ...read }, plan: structuredClone(plan), here });
+      this.sending = null;
+      this.tries = 0;
+    } catch {                                                 // se pun la loc și se reîncearcă de câteva ori, apoi la următoarea schimbare
+      this.wait = { read: { ...w.read, ...this.wait.read }, cfg: w.cfg || this.wait.cfg, all: w.all || this.wait.all };
+      this.sending = null;
+      if (++this.tries < 6) setTimeout(() => this.push(), 2000 * this.tries);
+      return this.remember();
+    }
+    this.remember();
+    this.push();
+  },
+  remember() {
+    const s = this.sending, w = this.wait;
+    const left = { read: { ...s?.read, ...w.read }, cfg: s?.cfg || w.cfg, all: s?.all || w.all };
+    try { localStorage.setItem(`${KEY}.asteapta`, JSON.stringify(left)); } catch {}
+  },
+};
+
+/* ───────── 12. Pornire ───────── */
+let shownDay, midnight;
+/** Recalculează la deschidere, la revenirea în aplicație și la miezul nopții. */
+function refresh() {
+  if (document.hidden) return;
+  if (today() !== shownDay) { shownDay = today(); picked = null; }
+  render();
+  clearTimeout(midnight);
+  const d = new Date();
+  midnight = setTimeout(refresh, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 1) - d);
+}
+document.addEventListener('visibilitychange', refresh);
+addEventListener('pageshow', refresh);
+addEventListener('storage', e => { if (e.key === KEY && !preview) { state = load(); applyLook(); render(); } });
+
+applyLook();
+setupPhone();
+cloud.start();
+refresh();
+const asked = new URLSearchParams(location.search).get('azi');               // ?azi=2027-03-15 deschide direct o previzualizare
+if (validDay(asked)) startPreview(asked);
+
+window.biblia = { BOOKS, TOTAL, calc, dueBy, streaks, stare: () => state };   // pentru verificări din consolă
+})();
+</script>
+</body>
+</html>
